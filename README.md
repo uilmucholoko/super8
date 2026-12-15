@@ -19,9 +19,6 @@ Sistema de campeonato Super 8 (8 jogadores, duplas rotativas, classificação in
 
 A chave (`apiKey`) no `index.html` é pública por desenho do Firebase. Quem protege os dados são as regras do Firestore: leitura para todos, escrita apenas para o e-mail do administrador.
 
-## Tabelas de confrontos
+## Tabela de confrontos
 
-- **Balanceada** (padrão): cada participante faz dupla com todos uma vez e enfrenta cada adversário exatamente 2 vezes.
-- **Original**: parcerias do regulamento, com jogos na sequência 1ª×2ª e 3ª×4ª dupla (alguns pares se enfrentam mais de 2 vezes).
-
-Uma seção de validação, no fim da página de administração, confere as regras da tabela escolhida.
+Cada participante faz dupla com todos os outros exatamente uma vez, joga uma vez por rodada (7 rodadas, 14 jogos) e enfrenta cada adversário exatamente 2 vezes.

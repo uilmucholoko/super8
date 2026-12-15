@@ -77,30 +77,6 @@ h1{position:relative;margin:18px auto 6px;max-width:920px;font-size:clamp(1.9rem
 .grow{flex:1}
 .saved{font-size:.82rem;color:var(--muted);font-weight:600}
 .saved.err{color:var(--coral-2)}
-.sched{display:grid;gap:8px;margin-top:16px;padding-top:16px;border-top:1px dashed var(--sand-3)}
-.sched label{font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--turq-2)}
-.sched select{max-width:360px;padding:10px 12px;border-radius:12px;border:2px solid var(--sand-2);background:var(--paper);font-weight:700}
-.sched p{margin:0;color:var(--muted);font-size:.88rem}
-
-/* ---------- VALIDATION ---------- */
-details.val summary{cursor:pointer;font-weight:800;font-size:1.05rem;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-details.val summary::-webkit-details-marker{display:none}
-details.val summary::before{content:"▸";color:var(--turq-2);transition:transform .15s}
-details.val[open] summary::before{transform:rotate(90deg)}
-.pill{padding:3px 10px;border-radius:999px;font-size:.76rem;font-weight:800;background:var(--aqua);color:var(--turq-2)}
-.pill.warn{background:var(--amber-bg);color:var(--amber)}
-.checks{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.checks li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--aqua-2);font-weight:600;font-size:.93rem}
-.checks li.bad{background:var(--amber-bg)}
-.checks li em{display:block;font-style:normal;font-weight:500;color:var(--muted);font-size:.85rem}
-.matrix-wrap{overflow-x:auto;margin-top:14px}
-.matrix{border-collapse:separate;border-spacing:3px;font-size:.84rem;min-width:420px}
-.matrix th{font-weight:700;color:var(--muted);padding:4px 8px;text-align:center;white-space:nowrap}
-.matrix th.l{text-align:left}
-.matrix td{width:34px;height:30px;text-align:center;border-radius:8px;background:var(--aqua-2);font-weight:700}
-.matrix td.x{background:var(--sand);color:var(--sand-3)}
-.matrix td.hi{background:#ffd9cf;color:var(--coral-2)}
-.matrix td.lo{background:var(--amber-bg);color:var(--amber)}
 
 /* ---------- LOGIN ---------- */
 .loginrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:14px}
@@ -282,12 +258,6 @@ footer img{display:block;margin:0 auto;width:min(210px,56vw);height:auto}
     <p class="hint">Digite o nome real de cada jogador. Tudo é atualizado automaticamente nas partidas e na classificação, e salvo na nuvem: todo mundo que abrir o link de consulta vê em tempo real.</p>
     <div class="players" id="players"></div>
 
-    <div class="sched">
-      <label for="schedSel">Tabela de confrontos</label>
-      <select id="schedSel"></select>
-      <p id="schedDesc"></p>
-    </div>
-
     <div class="toolbar" style="margin-top:18px">
       <button class="btn ghost" id="btnView" type="button">🔎 Abrir página de consulta</button>
       <button class="btn" id="btnLink" type="button">🔗 Copiar link de consulta</button>
@@ -325,16 +295,6 @@ footer img{display:block;margin:0 auto;width:min(210px,56vw);height:auto}
   <h2 class="sec-title" style="margin:30px 4px 16px"><span class="ico">🎾</span>Rodadas e jogos</h2>
   <div id="rounds"></div>
 
-  <!-- VALIDAÇÃO (admin) -->
-  <section class="card admin-only" id="valCard" hidden>
-    <details class="val">
-      <summary>Validação da tabela de confrontos <span class="pill" id="valPill"></span></summary>
-      <ul class="checks" id="checks"></ul>
-      <div class="matrix-wrap"><table class="matrix" id="matrix"></table></div>
-      <p class="hint" style="margin:10px 0 0">A matriz mostra quantas vezes cada par de participantes se enfrenta como adversário.</p>
-    </details>
-  </section>
-
 </main>
 
 <footer>
@@ -355,17 +315,6 @@ footer img{display:block;margin:0 auto;width:min(210px,56vw);height:auto}
   </div>
 </div>
 
-<div class="modal" id="mdSched" role="dialog" aria-modal="true" aria-labelledby="mdSchedT">
-  <div class="box">
-    <h3 id="mdSchedT">Trocar a tabela de confrontos?</h3>
-    <p>Já existem placares lançados. Ao trocar a tabela, os jogos mudam e <b>todos os placares serão apagados</b>.</p>
-    <div class="row">
-      <button class="btn ghost" id="schedNo" type="button">Cancelar</button>
-      <button class="btn danger solid" id="schedYes" type="button">Trocar e apagar placares</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -379,7 +328,6 @@ footer img{display:block;margin:0 auto;width:min(210px,56vw);height:auto}
 const SCHEDULES = {
   balanceada: {
     label: 'Balanceada (recomendada)',
-    desc: 'Cada participante faz dupla com todos os outros uma única vez e enfrenta cada adversário exatamente 2 vezes.',
     rounds: [
       [[[1,2],[3,4]],[[5,6],[7,8]]],
       [[[1,3],[5,7]],[[2,4],[6,8]]],
@@ -388,19 +336,6 @@ const SCHEDULES = {
       [[[1,6],[3,8]],[[2,5],[4,7]]],
       [[[1,7],[4,6]],[[2,8],[3,5]]],
       [[[1,8],[2,7]],[[3,6],[4,5]]]
-    ]
-  },
-  original: {
-    label: 'Original (parcerias do regulamento, 1ª×2ª e 3ª×4ª dupla)',
-    desc: 'Parcerias exatamente como no regulamento, com os jogos na sequência apresentada. Nesta ordem alguns pares se enfrentam mais de 2 vezes (veja a validação no fim da página).',
-    rounds: [
-      [[[1,2],[3,4]],[[5,6],[7,8]]],
-      [[[1,3],[2,5]],[[4,7],[6,8]]],
-      [[[1,4],[2,6]],[[3,8],[5,7]]],
-      [[[1,5],[2,8]],[[3,7],[4,6]]],
-      [[[1,6],[2,7]],[[3,5],[4,8]]],
-      [[[1,7],[2,4]],[[3,6],[5,8]]],
-      [[[1,8],[2,3]],[[4,5],[6,7]]]
     ]
   }
 };
@@ -496,56 +431,6 @@ window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e
 
 const name = n => (state.names[n-1] || '').trim() || ('Participante\u00a0' + n);
 const rounds = () => SCHEDULES[state.sched].rounds;
-
-/* =====================================================================
-   VALIDAÇÃO DA TABELA
-   ===================================================================== */
-function analyze(rs){
-  const games = Array(8).fill(0), partner = {}, opp = Array.from({length:8}, () => Array(8).fill(0));
-  let nGames = 0, perRoundOk = true, structureOk = rs.length === 7;
-  rs.forEach(rd => {
-    const seen = {}; if (rd.length !== 2) structureOk = false;
-    rd.forEach(g => {
-      nGames++; const A = g[0], B = g[1];
-      A.concat(B).forEach(p => { games[p-1]++; seen[p] = (seen[p]||0) + 1; });
-      [A,B].forEach(d => { const k = d.slice().sort((x,y)=>x-y).join('+'); partner[k] = (partner[k]||0) + 1; });
-      A.forEach(a => B.forEach(b => { opp[a-1][b-1]++; opp[b-1][a-1]++; }));
-    });
-    for (let p=1; p<=8; p++) if (seen[p] !== 1) perRoundOk = false;
-  });
-  const pk = Object.keys(partner);
-  const partnersOk = pk.length === 28 && pk.every(k => partner[k] === 1);
-  let max = 0, over = 0, zero = 0;
-  for (let i=0;i<8;i++) for (let j=i+1;j<8;j++){ const c = opp[i][j]; if (c>max) max=c; if (c>2) over++; if (c===0) zero++; }
-  return { nGames, structureOk, games, perRoundOk, partnersOk, nPartners: pk.length, opp, max, over, zero };
-}
-function renderValidation(){
-  if (!ADMIN) return;
-  const a = analyze(rounds());
-  const checks = [
-    { ok: a.structureOk && a.nGames === 14, t: '7 rodadas e 14 jogos (2 jogos simultâneos por rodada)', d: a.nGames + ' jogos na tabela' },
-    { ok: a.games.every(g => g === 7), t: 'Todos os participantes jogam exatamente 7 partidas', d: 'Partidas por participante: ' + a.games.join(' · ') },
-    { ok: a.perRoundOk, t: 'Cada participante joga uma única vez em cada rodada', d: '' },
-    { ok: a.partnersOk, t: 'Cada participante faz dupla com os outros 7 exatamente uma vez', d: 'Duplas distintas: ' + a.nPartners + ' de 28 possíveis' },
-    { ok: a.max <= 2, t: 'Ninguém enfrenta o mesmo adversário mais de 2 vezes',
-      d: a.max <= 2 ? 'Cada participante enfrenta cada adversário exatamente ' + a.max + ' vezes'
-                    : 'Há pares que se enfrentam até ' + a.max + ' vezes (' + a.over + ' pares acima do limite; ' + a.zero + ' pares nunca se enfrentam)' }
-  ];
-  $('#checks').innerHTML = checks.map(c => '<li class="' + (c.ok?'':'bad') + '"><span>' + (c.ok?'✅':'⚠️') + '</span><div>' + esc(c.t) + (c.d ? '<em>' + esc(c.d) + '</em>' : '') + '</div></li>').join('');
-  const allOk = checks.every(c => c.ok);
-  const pill = $('#valPill'); pill.textContent = allOk ? 'Tudo certo ✓' : 'Atenção'; pill.classList.toggle('warn', !allOk);
-  let h = '<tr><th class="l"></th>' + [1,2,3,4,5,6,7,8].map(n => '<th title="' + esc(name(n)) + '">' + n + '</th>').join('') + '</tr>';
-  for (let i=0;i<8;i++){
-    h += '<tr><th class="l">' + (i+1) + ' · ' + esc(name(i+1).slice(0,14)) + '</th>';
-    for (let j=0;j<8;j++){
-      if (i===j) h += '<td class="x">—</td>';
-      else { const c = a.opp[i][j]; h += '<td class="' + (c>2?'hi':c<2?'lo':'') + '">' + c + '</td>'; }
-    }
-    h += '</tr>';
-  }
-  $('#matrix').innerHTML = h;
-  console.log('[Super 8] validação da tabela "' + state.sched + '":', checks.map(c => (c.ok?'OK  ':'FALHA ') + c.t + (c.d ? ' — ' + c.d : '')).join('\n'));
-}
 
 /* =====================================================================
    CONSTRUÇÃO DA TELA
@@ -683,33 +568,14 @@ function refreshAll(){
    ===================================================================== */
 function initAdmin(){
   if (initAdmin.done) return; initAdmin.done = true;
-  $('#adminCard').hidden = false; $('#valCard').hidden = false;
+  $('#adminCard').hidden = false;
   $('#players').innerHTML = state.names.map((v, i) =>
     '<div class="field"><label for="pl'+i+'">Participante ' + (i+1) + '</label><input id="pl'+i+'" data-i="'+i+'" maxlength="24" autocomplete="off" placeholder="Nome do jogador" value="' + esc(v) + '"></div>').join('');
   $('#players').addEventListener('input', e => {
     const t = e.target; if (!t.matches('input[data-i]')) return;
     state.names[+t.dataset.i] = t.value.slice(0,24);
-    save(); refreshNames(); renderStandings(); renderValidation();
+    save(); refreshNames(); renderStandings();
   });
-
-  // tabela
-  const sel = $('#schedSel');
-  sel.innerHTML = Object.keys(SCHEDULES).map(k => '<option value="'+k+'">' + esc(SCHEDULES[k].label) + '</option>').join('');
-  const updDesc = () => { sel.value = state.sched; $('#schedDesc').textContent = SCHEDULES[state.sched].desc; };
-  updDesc();
-  let pendingSched = null;
-  const applySched = (k) => {
-    state.sched = k; state.scores = {}; state.tie = [0,1,2,3,4,5,6,7];
-    save(); updDesc(); buildRounds(); refreshAll(); renderValidation();
-    toast('Tabela alterada');
-  };
-  sel.addEventListener('change', () => {
-    const k = sel.value; if (k === state.sched) return;
-    if (Object.keys(state.scores).length){ pendingSched = k; $('#mdSched').classList.add('on'); }
-    else applySched(k);
-  });
-  $('#schedNo').onclick = () => { $('#mdSched').classList.remove('on'); pendingSched = null; updDesc(); };
-  $('#schedYes').onclick = () => { $('#mdSched').classList.remove('on'); if (pendingSched) applySched(pendingSched); pendingSched = null; };
 
   // placares
   $('#rounds').addEventListener('keydown', e => {
@@ -757,18 +623,17 @@ function initAdmin(){
       state.names = Array(8).fill('');
       $$('#players input').forEach(i => { i.value = ''; });
     }
-    save(); $('#mdReset').classList.remove('on'); refreshAll(); renderValidation(); toast('Campeonato reiniciado');
+    save(); $('#mdReset').classList.remove('on'); refreshAll();toast('Campeonato reiniciado');
   };
   $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('on'); }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.modal.on').forEach(m => m.classList.remove('on')); });
 
-  renderValidation();
+
 }
 
 /* sincroniza os campos do painel quando chegam dados novos da nuvem */
 function syncAdminFields(){
   $$('#players input').forEach(i => { if (i !== document.activeElement) i.value = state.names[+i.dataset.i] || ''; });
-  const sel = $('#schedSel'); if (sel){ sel.value = state.sched; $('#schedDesc').textContent = SCHEDULES[state.sched].desc; }
 }
 
 /* =====================================================================
@@ -820,7 +685,7 @@ function onRemote(data, meta){
   const prev = state.sched;
   state = sanitize(data);
   if (state.sched !== prev) buildRounds();
-  if (ADMIN){ syncAdminFields(); renderValidation(); }
+  if (ADMIN){ syncAdminFields();}
   refreshAll(); renderNotices();
 }
 function authMsg(e){
@@ -835,7 +700,7 @@ function enterAdmin(user){
   if (ADMIN) return;
   ADMIN = true;
   $('#loginCard').hidden = true;
-  initAdmin(); buildRounds(); syncAdminFields(); refreshAll(); renderValidation(); setMode(); renderNotices();
+  initAdmin(); buildRounds(); syncAdminFields(); refreshAll();setMode(); renderNotices();
   $('#who').textContent = 'Logado: ' + (user.email || '');
 }
 function initLogin(){
