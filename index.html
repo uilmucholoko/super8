@@ -247,7 +247,11 @@ footer img{display:block;margin:0 auto;width:min(210px,56vw);height:auto}
         <div class="field"><label for="loginEmail">E-mail</label><input id="loginEmail" type="email" autocomplete="username" required></div>
         <div class="field"><label for="loginPass">Senha</label><input id="loginPass" type="password" autocomplete="current-password" required></div>
       </div>
-      <button class="btn" type="submit" id="loginBtn">Entrar</button>
+      <div class="toolbar">
+        <button class="btn" type="submit" id="loginBtn">Entrar</button>
+        <button class="btn ghost" type="button" id="loginLinkBtn">🔗 Entrar e copiar link de acesso direto</button>
+      </div>
+      <p class="hint" style="margin:12px 0 0">O <b>link de acesso direto</b> abre a administração sem pedir senha: quem tiver o link é administrador. Envie só para quem vai lançar placares.</p>
       <p class="err" id="loginErr" role="alert"></p>
     </form>
   </section>
@@ -364,6 +368,24 @@ const FB_BASE = 'https://www.gstatic.com/firebasejs/10.14.1/';
    ===================================================================== */
 const WANT_ADMIN = (location.hash || '').indexOf('#admin') === 0;
 let ADMIN = false;
+
+/* ---------- link de acesso direto: endereço#admin=<e-mail+senha codificados> ----------
+   O trecho depois do # nunca é enviado a nenhum servidor; é removido da barra de endereço
+   assim que a página abre, e a sessão fica salva no navegador. */
+function parseAdminToken(){
+  const m = (location.hash || '').match(/^#admin=(.+)$/); if (!m) return null;
+  try{
+    const bin = atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));
+    const s = new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+    const i = s.indexOf('\n'); return i > 0 ? { email: s.slice(0, i), pass: s.slice(i + 1) } : null;
+  }catch(e){ return null; }
+}
+function makeAdminLink(email, pass){
+  const bytes = new TextEncoder().encode(email + '\n' + pass); let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+  return location.href.split('#')[0] + '#admin=' + btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+const ADMIN_TOKEN = parseAdminToken();
+if (ADMIN_TOKEN) history.replaceState(null, '', location.pathname + location.search + '#admin');
 
 /* ---------- utilidades ---------- */
 const $  = (s, r) => (r || document).querySelector(s);
@@ -704,12 +726,25 @@ function enterAdmin(user){
   $('#who').textContent = 'Logado: ' + (user.email || '');
 }
 function initLogin(){
-  $('#loginForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const btn = $('#loginBtn'), err = $('#loginErr'); err.textContent = ''; btn.disabled = true;
-    try{ await backend.login($('#loginEmail').value.trim(), $('#loginPass').value); $('#loginPass').value = ''; }
-    catch(ex){ err.textContent = authMsg(ex); }
-    btn.disabled = false;
+  const err = $('#loginErr');
+  async function doLogin(copyLink){
+    const email = $('#loginEmail').value.trim(), pass = $('#loginPass').value;
+    err.textContent = ''; $('#loginBtn').disabled = $('#loginLinkBtn').disabled = true;
+    try{
+      await backend.login(email, pass);
+      if (copyLink){
+        const link = makeAdminLink(email, pass);
+        try{ await navigator.clipboard.writeText(link); toast('Link de acesso copiado! Envie só a quem vai lançar placares.'); }
+        catch(e){ window.prompt('Copie o link de acesso direto do administrador:', link); }
+      }
+      $('#loginPass').value = '';
+    }catch(ex){ err.textContent = authMsg(ex); }
+    $('#loginBtn').disabled = $('#loginLinkBtn').disabled = false;
+  }
+  $('#loginForm').addEventListener('submit', e => { e.preventDefault(); doLogin(false); });
+  $('#loginLinkBtn').addEventListener('click', () => {
+    if (!$('#loginForm').reportValidity()) return;
+    doLogin(true);
   });
 }
 
@@ -724,9 +759,18 @@ window.addEventListener('hashchange', () => location.reload());
   backend.subscribe(onRemote, e => { console.error('[Super 8] leitura', e); connErr = remoteErrMsg(e); renderNotices(); });
   if (WANT_ADMIN){
     initLogin();
+    let autoTried = false;
     backend.onAuth(user => {
       if (user) enterAdmin(user);
       else if (ADMIN) location.reload();
+      else if (ADMIN_TOKEN && !autoTried){
+        autoTried = true;
+        $('#modeText').textContent = 'Entrando como administrador…';
+        backend.login(ADMIN_TOKEN.email, ADMIN_TOKEN.pass).catch(e => {
+          $('#loginCard').hidden = false; $('#loginEmail').value = ADMIN_TOKEN.email; setMode();
+          $('#loginErr').textContent = 'O link de acesso não funcionou (' + authMsg(e).replace(/\.$/,'') + '). Entre com e-mail e senha.';
+        });
+      }
       else $('#loginCard').hidden = false;
     });
   }
