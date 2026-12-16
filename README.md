@@ -6,11 +6,13 @@ Sistema de campeonato Super 8 (8 jogadores, duplas rotativas, classificação in
 |---|---|
 | `https://uilmucholoko.github.io/super8/` | **Consulta** pública, somente leitura, atualiza sozinha |
 | `https://uilmucholoko.github.io/super8/#admin=CÓDIGO` | **Administração**: só abre com o código secreto no final do link |
+| `https://uilmucholoko.github.io/super8/por-do-sol/` | **Segunda versão** (tons de pôr do sol), consulta pública. Dados separados: documento `campeonato2/estado` |
+| `https://uilmucholoko.github.io/super8/por-do-sol/#admin=CÓDIGO` | Administração da segunda versão, com **código próprio** (diferente da primeira) |
 
 ## Configuração (uma vez só)
 
 1. **Firestore**: Firebase Console → Criação → *Firestore Database* → *Criar banco de dados*.
-2. **Regras**: aba *Regras* do Firestore → cole o conteúdo de `firestore.rules` → *Publicar*.
+2. **Regras**: aba *Regras* do Firestore → cole o conteúdo de `firestore.rules` (cobre as duas versões) → *Publicar*.
 3. **GitHub Pages**: repositório → *Settings* → *Pages* → *Deploy from a branch* → `main` / `(root)`.
 
 ## Código do administrador

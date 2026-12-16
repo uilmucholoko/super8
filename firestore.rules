@@ -1,15 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Estado do campeonato: leitura e gravação abertas (sem login).
-    // A página de administração é escondida por um código no link, mas
-    // quem chamar o Firestore diretamente consegue gravar. Apagar o documento é bloqueado.
+    // Versão azul-turquesa (https://uilmucholoko.github.io/super8/)
     match /campeonato/estado {
       allow read, create, update: if true;
       allow delete: if false;
     }
-
-    // Todo o resto fica fechado.
+    // Versão pôr do sol (https://uilmucholoko.github.io/super8/por-do-sol/)
+    match /campeonato2/estado {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
   }
 }
