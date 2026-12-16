@@ -8,6 +8,8 @@ Sistema de campeonato Super 8 (8 jogadores, duplas rotativas, classificação in
 | `https://uilmucholoko.github.io/super8/#admin=CÓDIGO` | **Administração**: só abre com o código secreto no final do link |
 | `https://uilmucholoko.github.io/super8/por-do-sol/` | **Segunda versão** (tons de pôr do sol), consulta pública. Dados separados: documento `campeonato2/estado` |
 | `https://uilmucholoko.github.io/super8/por-do-sol/#admin=CÓDIGO` | Administração da segunda versão, com **código próprio** (diferente da primeira) |
+| `https://uilmucholoko.github.io/super8/areia-movedica/` | **Terceira versão** (Areia Movediça, tons de vinho), consulta pública. Dados separados: `campeonato3/estado` |
+| `https://uilmucholoko.github.io/super8/areia-movedica/#admin=CÓDIGO` | Administração da terceira versão, com **código próprio** |
 
 ## Configuração (uma vez só)
 

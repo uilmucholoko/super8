@@ -11,5 +11,10 @@ service cloud.firestore {
       allow read, create, update: if true;
       allow delete: if false;
     }
+    // Versão Areia Movediça (https://uilmucholoko.github.io/super8/areia-movedica/)
+    match /campeonato3/estado {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
   }
 }
