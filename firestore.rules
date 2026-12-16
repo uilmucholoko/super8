@@ -2,17 +2,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Estado do campeonato: todos leem, só o administrador grava.
-    // Troque SEU_EMAIL_AQUI pelo e-mail cadastrado em Authentication > Usuários.
-    match /campeonato/{doc} {
-      allow read: if true;
-      allow write: if request.auth != null
-                   && request.auth.token.email == 'SEU_EMAIL_AQUI';
+    // Estado do campeonato: leitura e gravação abertas (sem login).
+    // A página de administração é escondida por um código no link, mas
+    // quem chamar o Firestore diretamente consegue gravar. Apagar o documento é bloqueado.
+    match /campeonato/estado {
+      allow read, create, update: if true;
+      allow delete: if false;
     }
 
     // Todo o resto fica fechado.
-    match /{document=**} {
-      allow read, write: if false;
-    }
   }
 }

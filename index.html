@@ -80,12 +80,6 @@ h1{position:relative;margin:18px auto 6px;max-width:920px;font-size:clamp(1.9rem
 .saved{font-size:.82rem;color:var(--muted);font-weight:600}
 .saved.err{color:var(--coral-2)}
 
-/* ---------- LOGIN ---------- */
-.loginrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:14px}
-.field input[type=email],.field input[type=password]{width:100%}
-.err{color:var(--coral-2);font-weight:700;margin:10px 0 0;min-height:1.2em}
-.who{font-size:.82rem;color:var(--muted);font-weight:700}
-
 /* ---------- NOTICE ---------- */
 .notice{border-radius:14px;padding:12px 16px;margin:0 0 22px;font-weight:600;font-size:.93rem;background:var(--amber-bg);color:#7a5412;border:1px solid #f0d28e}
 .notice.info{background:var(--aqua);color:var(--deep);border-color:#b4e5e0}
@@ -240,24 +234,6 @@ footer img{display:block;margin:0 auto;width:min(210px,56vw);height:auto}
     </div>
   </section>
 
-  <!-- LOGIN DO ADMINISTRADOR (só em #admin) -->
-  <section class="card" id="loginCard" aria-labelledby="t-login" hidden>
-    <h2 class="sec-title" id="t-login"><span class="ico">🔐</span>Entrar como administrador</h2>
-    <p class="hint">Somente a organização pode lançar placares. Use o e-mail e a senha cadastrados no Firebase.</p>
-    <form id="loginForm">
-      <div class="loginrow">
-        <div class="field"><label for="loginEmail">E-mail</label><input id="loginEmail" type="email" autocomplete="username" required></div>
-        <div class="field"><label for="loginPass">Senha</label><input id="loginPass" type="password" autocomplete="current-password" required></div>
-      </div>
-      <div class="toolbar">
-        <button class="btn" type="submit" id="loginBtn">Entrar</button>
-        <button class="btn ghost" type="button" id="loginLinkBtn">🔗 Entrar e copiar link de acesso direto</button>
-      </div>
-      <p class="hint" style="margin:12px 0 0">O <b>link de acesso direto</b> abre a administração sem pedir senha: quem tiver o link é administrador. Envie só para quem vai lançar placares.</p>
-      <p class="err" id="loginErr" role="alert"></p>
-    </form>
-  </section>
-
   <!-- ADMIN: PARTICIPANTES + FERRAMENTAS -->
   <section class="card admin-only" id="adminCard" aria-labelledby="t-part" hidden>
     <h2 class="sec-title" id="t-part"><span class="ico">👥</span>Participantes</h2>
@@ -267,8 +243,6 @@ footer img{display:block;margin:0 auto;width:min(210px,56vw);height:auto}
     <div class="toolbar" style="margin-top:18px">
       <button class="btn ghost" id="btnView" type="button">🔎 Abrir página de consulta</button>
       <button class="btn" id="btnLink" type="button">🔗 Copiar link de consulta</button>
-      <button class="btn ghost" id="btnOut" type="button">Sair</button>
-      <span class="who" id="who"></span>
       <span class="grow"></span>
       <span class="saved" id="saved"></span>
       <button class="btn danger" id="btnReset" type="button">🗑️ Reiniciar campeonato</button>
@@ -368,26 +342,17 @@ const FB_BASE = 'https://www.gstatic.com/firebasejs/10.14.1/';
    endereço normal   → consulta ao vivo, somente leitura (público)
    endereço#admin    → pede login; depois libera a edição
    ===================================================================== */
-const WANT_ADMIN = (location.hash || '').indexOf('#admin') === 0;
 let ADMIN = false;
-
-/* ---------- link de acesso direto: endereço#admin=<e-mail+senha codificados> ----------
-   O trecho depois do # nunca é enviado a nenhum servidor; é removido da barra de endereço
-   assim que a página abre, e a sessão fica salva no navegador. */
-function parseAdminToken(){
-  const m = (location.hash || '').match(/^#admin=(.+)$/); if (!m) return null;
-  try{
-    const bin = atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));
-    const s = new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
-    const i = s.indexOf('\n'); return i > 0 ? { email: s.slice(0, i), pass: s.slice(i + 1) } : null;
-  }catch(e){ return null; }
+/* Acesso do administrador: endereço#admin=<código longo>.
+   Só a "impressão digital" (SHA-256) do código fica aqui; o código em si não está no repositório.
+   Atenção: isto apenas esconde a tela de administração; não é segurança do servidor. */
+const ADMIN_HASH = 'db6c4033529f12ed5def845eb680f7b3702d99ec0695f761629d7fea91d85e96';
+const ADMIN_CODE = ((location.hash || '').match(/^#admin=([A-Za-z0-9_-]{8,})$/) || [])[1] || null;
+async function sha256hex(s){
+  if (!(window.crypto && crypto.subtle)) return '';
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
-function makeAdminLink(email, pass){
-  const bytes = new TextEncoder().encode(email + '\n' + pass); let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
-  return location.href.split('#')[0] + '#admin=' + btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-}
-const ADMIN_TOKEN = parseAdminToken();
-if (ADMIN_TOKEN) history.replaceState(null, '', location.pathname + location.search + '#admin');
 
 /* ---------- utilidades ---------- */
 const $  = (s, r) => (r || document).querySelector(s);
@@ -440,7 +405,7 @@ async function flush(){
   }catch(e){
     console.error('[Super 8] erro ao salvar', e);
     setSaved('err', e && e.code === 'permission-denied'
-      ? 'Sem permissão para gravar: este login não é o administrador definido nas regras do Firestore.'
+      ? 'Sem permissão para gravar: publique as regras do Firestore do arquivo firestore.rules (Firestore → Regras → Publicar).'
       : 'Não foi possível salvar (' + ((e && e.code) || 'erro') + '). Tentando de novo no próximo lançamento.');
   }
 }
@@ -633,11 +598,6 @@ function initAdmin(){
     try{ await navigator.clipboard.writeText(pub()); toast('Link de consulta copiado!'); }
     catch(e){ window.prompt('Copie o link de consulta:', pub()); }
   };
-  $('#btnOut').onclick = () => {
-    if (dirty && !window.confirm('Há alterações ainda sendo salvas. Sair mesmo assim?')) return;
-    backend.logout();
-  };
-
   // reiniciar
   $('#btnReset').onclick = () => { $('#resetNames').checked = false; $('#mdReset').classList.add('on'); };
   $('#resetNo').onclick = () => $('#mdReset').classList.remove('on');
@@ -664,28 +624,20 @@ function syncAdminFields(){
    FIREBASE: conexão, login e tempo real
    ===================================================================== */
 async function createFirebase(){
-  // consulta pública só precisa do app + Firestore; o módulo de login (pesado) só carrega no #admin
   const [appM, fsM] = await Promise.all([ import(FB_BASE + 'firebase-app.js'), import(FB_BASE + 'firebase-firestore.js') ]);
   const app = appM.initializeApp(FIREBASE_CONFIG);
   // detecção automática de long-polling: funciona melhor em redes móveis/corporativas
   const db = fsM.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   const ref = fsM.doc(db, 'campeonato', 'estado');
-  let authP = null;
-  const authMod = () => authP || (authP = import(FB_BASE + 'firebase-auth.js').then(m => ({ m, auth: m.getAuth(app) })));
-  if (WANT_ADMIN) authMod().catch(() => {});                    // começa a baixar em paralelo
   return {
     subscribe(cb, err){ return fsM.onSnapshot(ref, snap => cb(snap.exists() ? snap.data() : null, { pending: snap.metadata.hasPendingWrites }), err); },
-    save(s){ return fsM.setDoc(ref, s); },
-    async onAuth(cb){ const { m, auth } = await authMod(); return m.onAuthStateChanged(auth, cb); },
-    async login(email, pass){ const { m, auth } = await authMod(); return m.signInWithEmailAndPassword(auth, email, pass); },
-    async logout(){ const { m, auth } = await authMod(); return m.signOut(auth); }
+    save(s){ return fsM.setDoc(ref, s); }
   };
 }
 
 function setMode(){
   const pill = $('#modePill');
   if (ADMIN){ $('#modeText').textContent = 'Modo administrador'; pill.classList.remove('view'); document.title = document.title.replace(/^(Consulta|Admin) · /,''); }
-  else if (WANT_ADMIN){ $('#modeText').textContent = 'Área do administrador · faça login'; pill.classList.add('view'); }
   else { $('#modeText').textContent = 'Ao vivo · somente leitura'; pill.classList.add('view'); }
 }
 function renderNotices(){
@@ -698,7 +650,7 @@ function renderNotices(){
 }
 function remoteErrMsg(e){
   const c = e && e.code;
-  if (c === 'permission-denied') return 'Sem permissão para ler os dados. A organização precisa publicar as regras do Firestore (leitura pública).';
+  if (c === 'permission-denied') return 'Sem permissão para ler os dados. A organização precisa publicar as regras do Firestore (arquivo firestore.rules).';
   if (c === 'not-found' || c === 'failed-precondition') return 'O banco de dados ainda não foi criado no Firebase (Firestore Database → Criar banco de dados).';
   if (c === 'unavailable') return 'Sem conexão com o servidor. Verifique a internet; a página tenta reconectar sozinha.';
   return 'Não foi possível conectar ao banco de dados' + (c ? ' (' + c + ')' : '') + '.';
@@ -713,42 +665,10 @@ function onRemote(data, meta){
   if (ADMIN){ syncAdminFields();}
   refreshAll(); renderNotices();
 }
-function authMsg(e){
-  const c = e && e.code;
-  if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email') return 'E-mail ou senha incorretos.';
-  if (c === 'auth/too-many-requests') return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
-  if (c === 'auth/network-request-failed') return 'Sem conexão com a internet.';
-  if (c === 'auth/operation-not-allowed') return 'Login por e-mail/senha não está ativado no Firebase (Authentication → Método de login).';
-  return 'Não foi possível entrar' + (c ? ' (' + c + ')' : '') + '.';
-}
-function enterAdmin(user){
+function enterAdmin(){
   if (ADMIN) return;
   ADMIN = true;
-  $('#loginCard').hidden = true;
-  initAdmin(); buildRounds(); syncAdminFields(); refreshAll();setMode(); renderNotices();
-  $('#who').textContent = 'Logado: ' + (user.email || '');
-}
-function initLogin(){
-  const err = $('#loginErr');
-  async function doLogin(copyLink){
-    const email = $('#loginEmail').value.trim(), pass = $('#loginPass').value;
-    err.textContent = ''; $('#loginBtn').disabled = $('#loginLinkBtn').disabled = true;
-    try{
-      await backend.login(email, pass);
-      if (copyLink){
-        const link = makeAdminLink(email, pass);
-        try{ await navigator.clipboard.writeText(link); toast('Link de acesso copiado! Envie só a quem vai lançar placares.'); }
-        catch(e){ window.prompt('Copie o link de acesso direto do administrador:', link); }
-      }
-      $('#loginPass').value = '';
-    }catch(ex){ err.textContent = authMsg(ex); }
-    $('#loginBtn').disabled = $('#loginLinkBtn').disabled = false;
-  }
-  $('#loginForm').addEventListener('submit', e => { e.preventDefault(); doLogin(false); });
-  $('#loginLinkBtn').addEventListener('click', () => {
-    if (!$('#loginForm').reportValidity()) return;
-    doLogin(true);
-  });
+  initAdmin(); buildRounds(); syncAdminFields(); refreshAll(); setMode(); renderNotices();
 }
 
 /* =====================================================================
@@ -760,25 +680,8 @@ window.addEventListener('hashchange', () => location.reload());
   try{ backend = window.__S8_BACKEND || await createFirebase(); }   // __S8_BACKEND: gancho usado só nos testes automáticos
   catch(e){ console.error(e); connErr = 'Não foi possível carregar o Firebase. Verifique a conexão com a internet e recarregue a página.'; renderNotices(); return; }
   backend.subscribe(onRemote, e => { console.error('[Super 8] leitura', e); connErr = remoteErrMsg(e); renderNotices(); });
-  if (WANT_ADMIN){
-    initLogin();
-    let autoTried = false;
-    Promise.resolve(backend.onAuth(user => {
-      if (user) enterAdmin(user);
-      else if (ADMIN) location.reload();
-      else if (ADMIN_TOKEN && !autoTried){
-        autoTried = true;
-        $('#modeText').textContent = 'Entrando como administrador…';
-        backend.login(ADMIN_TOKEN.email, ADMIN_TOKEN.pass).catch(e => {
-          $('#loginCard').hidden = false; $('#loginEmail').value = ADMIN_TOKEN.email; setMode();
-          $('#loginErr').textContent = 'O link de acesso não funcionou (' + authMsg(e).replace(/\.$/,'') + '). Entre com e-mail e senha.';
-        });
-      }
-      else $('#loginCard').hidden = false;
-    })).catch(e => { console.error(e); connErr = 'Não foi possível carregar o módulo de login do Firebase. Verifique a internet e recarregue.'; renderNotices(); });
-  }
+  if (ADMIN_CODE && ADMIN_HASH && await sha256hex(ADMIN_CODE) === ADMIN_HASH) enterAdmin();   // código errado: segue como consulta
 })();
-
 })();
 </script>
 </body>

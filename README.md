@@ -5,26 +5,27 @@ Sistema de campeonato Super 8 (8 jogadores, duplas rotativas, classificação in
 | Endereço | Para quê |
 |---|---|
 | `https://uilmucholoko.github.io/super8/` | **Consulta** pública, somente leitura, atualiza sozinha |
-| `https://uilmucholoko.github.io/super8/#admin` | **Administração**: pede login (e-mail e senha) e libera a edição |
+| `https://uilmucholoko.github.io/super8/#admin=CÓDIGO` | **Administração**: só abre com o código secreto no final do link |
 
 ## Configuração (uma vez só)
 
-1. **Firestore**: Firebase Console → Criação → *Firestore Database* → *Criar banco de dados* → modo de produção.
-2. **Regras**: aba *Regras* do Firestore → cole o conteúdo de `firestore.rules` (trocando `SEU_EMAIL_AQUI` pelo e-mail do administrador) → *Publicar*.
-3. **Login**: *Authentication* → *Método de login* → ativar *E-mail/senha*; aba *Usuários* → adicionar o e-mail e a senha do administrador.
-4. **Domínio autorizado**: *Authentication* → *Configurações* → *Domínios autorizados* → adicionar `uilmucholoko.github.io`.
-5. **GitHub Pages**: repositório → *Settings* → *Pages* → *Deploy from a branch* → `main` / `(root)`.
+1. **Firestore**: Firebase Console → Criação → *Firestore Database* → *Criar banco de dados*.
+2. **Regras**: aba *Regras* do Firestore → cole o conteúdo de `firestore.rules` → *Publicar*.
+3. **GitHub Pages**: repositório → *Settings* → *Pages* → *Deploy from a branch* → `main` / `(root)`.
 
-## Link de acesso direto do administrador
+## Código do administrador
 
-Na tela de login (`#admin`), o botão **Entrar e copiar link de acesso direto** gera um link que abre a administração **sem pedir senha**. Quem tiver o link é administrador: envie só a quem vai lançar placares (por exemplo, em mensagem privada).
+O código **não está neste repositório**: o `index.html` guarda apenas o hash SHA-256 dele (`ADMIN_HASH`). Para trocar o código, gere o hash do novo código e substitua `ADMIN_HASH`:
 
-- O login vai no trecho depois do `#` do endereço, que nunca é enviado a nenhum servidor, e é apagado da barra de endereço assim que a página abre.
-- Se o link vazar ou a senha mudar, troque a senha no Firebase (Authentication → Usuários) e gere um link novo.
+```
+printf '%s' 'NOVO_CODIGO' | sha256sum
+```
 
-## Segurança
+Use um código longo e aleatório (letras e números). Link com código errado ou sem código abre só a consulta.
 
-A chave (`apiKey`) no `index.html` é pública por desenho do Firebase. Quem protege os dados são as regras do Firestore: leitura para todos, escrita apenas para o e-mail do administrador.
+## Segurança (limites)
+
+O código apenas **esconde a tela de administração**. As regras do Firestore deixam gravar no documento `campeonato/estado` sem login, então quem souber chamar o Firestore diretamente (a configuração do projeto é pública) conseguiria alterar os resultados. Isso é aceitável para um evento entre conhecidos. Se precisar de proteção real, volte a usar Firebase Authentication com regras por e-mail.
 
 ## Tabela de confrontos
 
