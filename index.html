@@ -387,7 +387,7 @@ function sanitize(s){
 
 let state = defaultState();
 let backend = null;              // Firebase (ou simulado nos testes)
-let loaded = false, remoteExists = false, connErr = null;
+let loaded = false, remoteExists = false, connErr = null, offline = false;
 let dirty = false, rev = 0, saveT = null;
 
 /* ---------- gravação na nuvem (com atraso curto para agrupar digitação) ---------- */
@@ -398,11 +398,14 @@ function save(){
 }
 async function flush(){
   const my = rev, payload = JSON.parse(JSON.stringify(state)), t0 = performance.now();
+  const timer = setTimeout(() => setSaved('err', 'O Firebase não confirmou a gravação em 10 s. Confira: (1) o banco Firestore foi criado; (2) as regras foram publicadas; (3) internet/VPN. A página segue tentando.'), 10000);
   try{
     await backend.save(payload);
+    clearTimeout(timer);
     if (my === rev) dirty = false;
     setSaved('ok', ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s');
   }catch(e){
+    clearTimeout(timer);
     console.error('[Super 8] erro ao salvar', e);
     setSaved('err', e && e.code === 'permission-denied'
       ? 'Sem permissão para gravar: publique as regras do Firestore do arquivo firestore.rules (Firestore → Regras → Publicar).'
@@ -631,7 +634,7 @@ async function createFirebase(){
   const db = fsM.initializeFirestore(app, { experimentalForceLongPolling: true });
   const ref = fsM.doc(db, 'campeonato', 'estado');
   return {
-    subscribe(cb, err){ return fsM.onSnapshot(ref, snap => cb(snap.exists() ? snap.data() : null, { pending: snap.metadata.hasPendingWrites }), err); },
+    subscribe(cb, err){ return fsM.onSnapshot(ref, { includeMetadataChanges: true }, snap => cb(snap.exists() ? snap.data() : null, { pending: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache }), err); },
     save(s){ return fsM.setDoc(ref, s); }
   };
 }
@@ -644,6 +647,7 @@ function setMode(){
 function renderNotices(){
   let h = '';
   if (connErr) h = '<div class="notice">' + esc(connErr) + '</div>';
+  else if (offline) h = '<div class="notice">⚠️ Sem conexão com o servidor do Firebase: o que aparece aqui pode estar desatualizado e as gravações ficam esperando. Confira a internet/VPN, se o banco Firestore foi criado e se as regras foram publicadas.</div>';
   else if (!loaded) h = '<div class="notice info">⏳ Conectando ao campeonato…</div>';
   else if (!remoteExists) h = '<div class="notice info">' + (ADMIN ? 'Campeonato ainda não iniciado: preencha os nomes e lance os placares.' : 'Aguardando a organização iniciar o campeonato.') + '</div>';
   else if (!ADMIN) h = '<div class="notice info">🟢 Ao vivo · último placar lançado em <b>' + esc(fmtDate(state.updated) || '—') + '</b> · recebido às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) + '</div>';
@@ -657,7 +661,7 @@ function remoteErrMsg(e){
   return 'Não foi possível conectar ao banco de dados' + (c ? ' (' + c + ')' : '') + '.';
 }
 function onRemote(data, meta){
-  loaded = true; connErr = null; remoteExists = !!data;
+  loaded = true; connErr = null; remoteExists = !!data; offline = !!(meta && meta.fromCache && !meta.pending);
   if (meta && meta.pending) { renderNotices(); return; }       // eco da própria gravação
   if (ADMIN && dirty) { renderNotices(); return; }             // não sobrescreve o que o admin acabou de digitar
   const prev = state.sched;
