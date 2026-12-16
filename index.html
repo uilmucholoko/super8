@@ -626,8 +626,9 @@ function syncAdminFields(){
 async function createFirebase(){
   const [appM, fsM] = await Promise.all([ import(FB_BASE + 'firebase-app.js'), import(FB_BASE + 'firebase-firestore.js') ]);
   const app = appM.initializeApp(FIREBASE_CONFIG);
-  // detecção automática de long-polling: funciona melhor em redes móveis/corporativas
-  const db = fsM.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  // long-polling forçado: evita o atraso de vários segundos que a conexão em fluxo (WebChannel)
+  // costuma ter atrás de proxies, antivírus, VPN e Wi-Fi corporativo. É mais estável em qualquer rede.
+  const db = fsM.initializeFirestore(app, { experimentalForceLongPolling: true });
   const ref = fsM.doc(db, 'campeonato', 'estado');
   return {
     subscribe(cb, err){ return fsM.onSnapshot(ref, snap => cb(snap.exists() ? snap.data() : null, { pending: snap.metadata.hasPendingWrites }), err); },
