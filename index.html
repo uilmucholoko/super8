@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12b5b9">
 <title>Confraternização 2026 Perna de Pau · Super 8 Beach Tennis</title>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%BE%3C/text%3E%3C/svg%3E">
 <style>
 :root{
@@ -427,14 +429,14 @@ let dirty = false, rev = 0, saveT = null;
 function save(){
   if (!ADMIN || !backend) return;
   state.updated = Date.now(); dirty = true; rev++;
-  setSaved('saving'); clearTimeout(saveT); saveT = setTimeout(flush, 350);
+  setSaved('saving'); clearTimeout(saveT); saveT = setTimeout(flush, 150);
 }
 async function flush(){
-  const my = rev, payload = JSON.parse(JSON.stringify(state));
+  const my = rev, payload = JSON.parse(JSON.stringify(state)), t0 = performance.now();
   try{
     await backend.save(payload);
     if (my === rev) dirty = false;
-    setSaved('ok');
+    setSaved('ok', ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s');
   }catch(e){
     console.error('[Super 8] erro ao salvar', e);
     setSaved('err', e && e.code === 'permission-denied'
@@ -446,7 +448,7 @@ function setSaved(st, msg){
   const el = $('#saved'); if (!el) return;
   el.classList.toggle('err', st === 'err');
   el.textContent = st === 'saving' ? '☁️ Salvando…'
-                 : st === 'ok' ? '☁️ Salvo na nuvem às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+                 : st === 'ok' ? '☁️ Salvo na nuvem às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) + (msg ? ' (' + msg + ')' : '')
                  : st === 'err' ? '⚠️ ' + msg : '';
 }
 window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e.returnValue = ''; } });
@@ -662,20 +664,21 @@ function syncAdminFields(){
    FIREBASE: conexão, login e tempo real
    ===================================================================== */
 async function createFirebase(){
-  const [appM, fsM, authM] = await Promise.all([
-    import(FB_BASE + 'firebase-app.js'), import(FB_BASE + 'firebase-firestore.js'), import(FB_BASE + 'firebase-auth.js')
-  ]);
+  // consulta pública só precisa do app + Firestore; o módulo de login (pesado) só carrega no #admin
+  const [appM, fsM] = await Promise.all([ import(FB_BASE + 'firebase-app.js'), import(FB_BASE + 'firebase-firestore.js') ]);
   const app = appM.initializeApp(FIREBASE_CONFIG);
   // detecção automática de long-polling: funciona melhor em redes móveis/corporativas
   const db = fsM.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-  const auth = authM.getAuth(app);
   const ref = fsM.doc(db, 'campeonato', 'estado');
+  let authP = null;
+  const authMod = () => authP || (authP = import(FB_BASE + 'firebase-auth.js').then(m => ({ m, auth: m.getAuth(app) })));
+  if (WANT_ADMIN) authMod().catch(() => {});                    // começa a baixar em paralelo
   return {
     subscribe(cb, err){ return fsM.onSnapshot(ref, snap => cb(snap.exists() ? snap.data() : null, { pending: snap.metadata.hasPendingWrites }), err); },
     save(s){ return fsM.setDoc(ref, s); },
-    onAuth(cb){ return authM.onAuthStateChanged(auth, cb); },
-    login(email, pass){ return authM.signInWithEmailAndPassword(auth, email, pass); },
-    logout(){ return authM.signOut(auth); }
+    async onAuth(cb){ const { m, auth } = await authMod(); return m.onAuthStateChanged(auth, cb); },
+    async login(email, pass){ const { m, auth } = await authMod(); return m.signInWithEmailAndPassword(auth, email, pass); },
+    async logout(){ const { m, auth } = await authMod(); return m.signOut(auth); }
   };
 }
 
@@ -690,7 +693,7 @@ function renderNotices(){
   if (connErr) h = '<div class="notice">' + esc(connErr) + '</div>';
   else if (!loaded) h = '<div class="notice info">⏳ Conectando ao campeonato…</div>';
   else if (!remoteExists) h = '<div class="notice info">' + (ADMIN ? 'Campeonato ainda não iniciado: preencha os nomes e lance os placares.' : 'Aguardando a organização iniciar o campeonato.') + '</div>';
-  else if (!ADMIN) h = '<div class="notice info">🟢 Ao vivo · última atualização: <b>' + esc(fmtDate(state.updated) || '—') + '</b></div>';
+  else if (!ADMIN) h = '<div class="notice info">🟢 Ao vivo · último placar lançado em <b>' + esc(fmtDate(state.updated) || '—') + '</b> · recebido às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) + '</div>';
   $('#notices').innerHTML = h;
 }
 function remoteErrMsg(e){
@@ -760,7 +763,7 @@ window.addEventListener('hashchange', () => location.reload());
   if (WANT_ADMIN){
     initLogin();
     let autoTried = false;
-    backend.onAuth(user => {
+    Promise.resolve(backend.onAuth(user => {
       if (user) enterAdmin(user);
       else if (ADMIN) location.reload();
       else if (ADMIN_TOKEN && !autoTried){
@@ -772,7 +775,7 @@ window.addEventListener('hashchange', () => location.reload());
         });
       }
       else $('#loginCard').hidden = false;
-    });
+    })).catch(e => { console.error(e); connErr = 'Não foi possível carregar o módulo de login do Firebase. Verifique a internet e recarregue.'; renderNotices(); });
   }
 })();
 
